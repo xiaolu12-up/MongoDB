@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# 功能：安装后初始化。解压官方二进制、生成 mongod.conf、初始化数据目录、
+#       创建管理员与业务账号，并冒烟启动。
+# 用法：由飞牛 fnOS 在应用文件落盘后调用，无需手工执行。
+# 返回：0 成功；1 失败（错误信息写入 TRIM_TEMP_LOGFILE，同时输出到 stderr）。
+
+set -euo pipefail
+
+# shellcheck source=/dev/null
+source "${TRIM_APPDEST:-/var/apps/asia.xiaoxaio.mongodb/target}/scripts/common.sh"
+
+admin_user="${wizard_admin_user:-admin}"
+admin_password="${wizard_admin_password:-}"
+bind_scope="${wizard_bind_scope:-localhost}"
+create_db="$(normalize_bool "${wizard_create_db:-true}")"
+db_name="${wizard_db_name:-appdb}"
+db_user="${wizard_db_user:-app}"
+db_password="${wizard_db_password:-}"
+
+log_msg "install_callback: 开始安装初始化"
+ensure_dirs
+
+# 打包或传输过程中可能丢失可执行权限，这里统一补齐
+chmod +x "${APPDEST}"/bin/* 2>/dev/null || true
+
+ensure_mongodb_tree
+
+# 检查 mongod / mongosh 的动态库依赖，缺失时给出可执行的修复提示
+check_libraries() {
+    local missing
+    missing="$(
+        {
+            ldd "$MONGOD" 2>/dev/null
+            ldd "$MONGOSH_BIN" 2>/dev/null
+        } | awk '/not found/ {print $1}' | sort -u | tr '\n' ' ' || true
+    )"
+    if [[ -n "$missing" ]]; then
+        fail "mongod/mongosh 缺少运行时依赖库：${missing}。请将这些库放入应用包 app/lib 目录后重新打包"
+    fi
+}
+
+# x86_64 上 MongoDB 5.0+ 强制要求 CPU 支持 AVX 指令集，
+# 缺失时 mongod 会拒绝启动，这里前置给出可读的错误
+check_cpu() {
+    if [[ "$(uname -m)" == "x86_64" ]] && ! grep -q avx /proc/cpuinfo 2>/dev/null; then
+        fail "CPU 不支持 AVX 指令集。MongoDB 5.0+ 要求 AVX，无法在本机运行"
+    fi
+}
+
+# 生成或复用 mongod.conf。
+# 重装/升级且数据仍在时，优先沿用已有配置，其次使用卸载时备份到 var 的副本，
+# 只有全新安装才按向导值生成，避免把用户调过的参数重置。
+prepare_config() {
+    if datadir_initialized; then
+        if [[ -f "$CNF" ]]; then
+            log_msg "检测到已有数据与配置，沿用 ${CNF}"
+            chmod 600 "$CNF" 2>/dev/null || true
+            return 0
+        fi
+        if [[ -f "${PKGVAR}/mongod.conf.preserved" ]]; then
+            if cp -f "${PKGVAR}/mongod.conf.preserved" "$CNF"; then
+                chmod 600 "$CNF" 2>/dev/null || true
+                log_msg "已恢复卸载时保留的配置 ${CNF}"
+                return 0
+            fi
+        fi
+    fi
+
+    write_conf_from_wizard "$(bind_ip_for_scope "$bind_scope")"
+    log_msg "已生成配置文件 ${CNF}"
+}
+
+check_cpu
+check_libraries
+prepare_config
+ensure_ipv6_conf_line
+
+if datadir_initialized; then
+    chmod 700 "$DATA_DIR" 2>/dev/null || true
+    log_msg "检测到已有数据目录，跳过初始化，按本次向导同步账号"
+    if ! sync_users "$admin_user" "$admin_password" "$(stored_admin_user)" \
+            "$db_name" "$db_user" "$db_password"; then
+        log_msg "账号同步未完成。可登录后手工执行 createUser / updateUser，或查看 ${INIT_LOG}"
+    fi
+else
+    # 上次初始化中断会留下半成品，移到旁路目录保留现场后重新初始化
+    if [[ -d "$DATA_DIR" ]] && [[ -n "$(ls -A "$DATA_DIR" 2>/dev/null || true)" ]]; then
+        local aside="${DATA_DIR}.failed.$(date '+%Y%m%d%H%M%S')"
+        log_msg "数据目录存在但未初始化，移动到 ${aside}"
+        mv "$DATA_DIR" "$aside" || fail "无法移动未初始化的数据目录 ${DATA_DIR}"
+    fi
+
+    mkdir -p "$DATA_DIR"
+    chmod 700 "$DATA_DIR"
+
+    log_msg "通过无鉴权临时实例初始化账号"
+    if ! sync_users "$admin_user" "$admin_password" "$admin_user" \
+            "$db_name" "$db_user" "$db_password"; then
+        fail "初始化 MongoDB 账号失败，已中止安装，请查看 ${INIT_LOG}"
+    fi
+fi
+
+# 冒烟启动：失败则让安装失败，避免留下无法使用的应用
+if ! bash "${APP_BASE}/cmd/main" start; then
+    fail "MongoDB 启动失败，请查看 ${MONGO_LOG}"
+fi
+
+record_mongodb_version
+log_msg "install_callback: 安装完成"
+exit 0

@@ -1,0 +1,21 @@
+#!/bin/bash
+# fnmongorestore：mongorestore 入口，已预置应用的端口。
+
+APP_BASE="/var/apps/asia.xiaoxaio.mongodb"
+CONF="${APP_BASE}/etc/mongod.conf"
+BIN="${APP_BASE}/target/tools/bin/mongorestore"
+
+if [ ! -f "$CONF" ]; then
+  echo "未找到 $CONF，应用可能尚未完成安装。" >&2
+  exit 1
+fi
+
+PORT="$(awk -F': *' '/^[[:space:]]*port:/{print $2; exit}' "$CONF")"
+PORT="${PORT:-27017}"
+
+if [ -d "${APP_BASE}/target/lib" ]; then
+  LD_LIBRARY_PATH="${APP_BASE}/target/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+  export LD_LIBRARY_PATH
+fi
+
+exec "$BIN" --host 127.0.0.1 --port "$PORT" "$@"

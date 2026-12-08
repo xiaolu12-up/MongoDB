@@ -1,0 +1,23 @@
+appname=asia.xiaoxaio.mongodb
+version=8.0.34-3
+display_name=MongoDB
+desc=基于 MongoDB 8.0 社区版官方二进制封装，完整保留官方组件，后续持续跟随 8.0 LTS 更新。安装时自动解压并初始化数据目录，创建管理员与业务账号，可通过应用设置调整端口、监听范围与 WiredTiger 缓存。
+source=thirdparty
+platform=x86
+
+maintainer=xiao.luy
+maintainer_url=https://github.com/xiaolu12-up
+distributor=xiao.luy
+distributor_url=https://github.com/xiaolu12-up
+
+os_min_version=1.2.1200
+
+install_type=
+
+ctl_stop=true
+checkport=true
+service_port=${wizard_port}
+
+disable_authorization_path=true
+
+changelog=8.0.34-3：升级安装沿用旧配置时自动补写缺失的 ipv6: true（否则 mongod 忽略 IPv6 地址）。8.0.34-2：修复仅填 :: 时 IPv6 不生效的问题（显式开启 net.ipv6）；监听范围新增「仅 IPv4」「仅 IPv6」挡位；官方归档改以 xz 重压缩随包分发（内容不变，安装包从约 250MB 减到约 152MB）。8.0.34-1：基于 MongoDB 8.0.34 社区版官方 tarball，安装时自动解压并初始化，向导收集端口、管理员密码、业务库账号与监听范围，数据保存在应用数据卷。

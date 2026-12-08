@@ -1,0 +1,18 @@
+{
+  "data-share": {
+    "shares": [
+      {
+        "name": "fnmongodb/backup"
+      }
+    ]
+  },
+  "usr-local-linker": {
+    "bin": [
+      "bin/fnmongosh",
+      "bin/fnmongodump",
+      "bin/fnmongorestore",
+      "bin/fnmongoimport",
+      "bin/fnmongoexport"
+    ]
+  }
+}

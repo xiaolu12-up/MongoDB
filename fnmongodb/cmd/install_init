@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# 功能：安装前置校验。只校验向导参数与端口占用，不依赖应用文件。
+# 用法：由飞牛 fnOS 在应用文件落盘之前调用，因此本脚本完全自包含：
+#       不 source 公共库、不检查 target 下的二进制（此时尚未安装）。
+# 返回：0 校验通过；1 校验失败（错误同时写入 TRIM_TEMP_LOGFILE 与 stderr）。
+
+set -euo pipefail
+
+app_name="${TRIM_APPNAME:-asia.xiaoxaio.mongodb}"
+app_base="/var/apps/${app_name}"
+pkgvar="${TRIM_PKGVAR:-${app_base}/var}"
+log_file="${pkgvar}/log/app.log"
+
+log_msg() {
+    mkdir -p "$(dirname "$log_file")" 2>/dev/null || true
+    printf '%s - %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$log_file" 2>/dev/null || true
+}
+
+fail() {
+    log_msg "ERROR: $1"
+    printf '%s\n' "$1" > "${TRIM_TEMP_LOGFILE:-/dev/null}" 2>/dev/null || true
+    printf '%s\n' "$1" >&2
+    exit 1
+}
+
+is_uint() {
+    [[ "${1:-}" =~ ^[0-9]+$ ]]
+}
+
+# 探测本机端口是否已有监听：能建立 TCP 连接即视为被占用
+port_in_use() {
+    (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+}
+
+# 本应用是否已在运行（重装/修复安装时端口被自己占用属正常）
+is_running() {
+    local pid_file="${pkgvar}/run/mongod.pid" pid
+    [[ -f "$pid_file" ]] || return 1
+    pid="$(head -n 1 "$pid_file" 2>/dev/null | tr -cd '0-9' || true)"
+    [[ -n "$pid" ]] || return 1
+    [[ "$(cat "/proc/${pid}/comm" 2>/dev/null || true)" == "mongod" ]] || return 1
+    kill -0 "$pid" 2>/dev/null
+}
+
+port="${wizard_port:-27017}"
+admin_user="${wizard_admin_user:-admin}"
+admin_password="${wizard_admin_password:-}"
+admin_confirm="${wizard_admin_password_confirm:-}"
+bind_scope="${wizard_bind_scope:-localhost}"
+cache_mb="${wizard_cache_mb:-512}"
+
+log_msg "install_init: 开始校验安装参数"
+
+if ! is_uint "$port" || (( port < 1024 || port > 65535 )); then
+    fail "服务端口必须是 1024-65535 之间的整数，当前值：${port}"
+fi
+
+if [[ ! "$admin_user" =~ ^[A-Za-z][A-Za-z0-9_]{0,31}$ ]]; then
+    fail "管理员账号需以字母开头，仅限字母、数字、下划线，最长 32 位，当前值：${admin_user}"
+fi
+
+if (( ${#admin_password} < 8 )); then
+    fail "管理员密码至少 8 位。密码不会写入日志，请重新设置"
+fi
+
+if [[ "$admin_password" != "$admin_confirm" ]]; then
+    fail "两次输入的管理员密码不一致"
+fi
+
+if [[ "$bind_scope" != "localhost" && "$bind_scope" != "lan" \
+    && "$bind_scope" != "ipv4" && "$bind_scope" != "ipv6" ]]; then
+    fail "监听范围只能是 localhost、lan、ipv4 或 ipv6，当前值：${bind_scope}"
+fi
+
+# ---- 业务库与账号（install_callback 会把它们拼进 JS，这里做白名单校验）----
+db_user="${wizard_db_user:-app}"
+db_name="${wizard_db_name:-appdb}"
+db_password="${wizard_db_password:-}"
+db_confirm="${wizard_db_password_confirm:-}"
+
+create_db="$(printf '%s' "${wizard_create_db:-true}" | tr 'A-Z' 'a-z')"
+case "$create_db" in
+    true|1|yes|on) create_db="true" ;;
+    *) create_db="false" ;;
+esac
+
+if [[ "$create_db" == "true" ]]; then
+    if [[ ! "$db_user" =~ ^[A-Za-z][A-Za-z0-9_]{0,31}$ ]]; then
+        fail "业务账号需以字母开头，仅限字母、数字、下划线，最长 32 位，当前值：${db_user}"
+    fi
+    if [[ ! "$db_name" =~ ^[A-Za-z][A-Za-z0-9_-]{0,62}$ ]]; then
+        fail "业务库名需以字母开头，仅限字母、数字、下划线、连字符，最长 63 位，当前值：${db_name}"
+    fi
+    if (( ${#db_password} < 8 )); then
+        fail "业务账号密码至少 8 位。密码不会写入日志，请重新设置"
+    fi
+    if [[ "$db_password" != "$db_confirm" ]]; then
+        fail "两次输入的业务账号密码不一致"
+    fi
+else
+    log_msg "install_init: 已选择暂不创建业务库与账号"
+fi
+
+# 未运行时端口被其他程序占用则拒绝安装
+if ! is_running && port_in_use "$port"; then
+    fail "端口 ${port} 已被其他程序占用，请在安装向导中更换端口后重试"
+fi
+
+log_msg "install_init: 校验通过 (port=${port})"
+exit 0

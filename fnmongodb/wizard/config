@@ -1,0 +1,151 @@
+[
+  {
+    "stepTitle": "服务参数",
+    "items": [
+      {
+        "type": "text",
+        "field": "wizard_port",
+        "label": "服务端口",
+        "initValue": "27017",
+        "rules": [
+          {
+            "required": true,
+            "message": "请填写服务端口"
+          },
+          {
+            "pattern": "^[0-9]{4,5}$",
+            "message": "端口必须是 4 到 5 位数字"
+          }
+        ]
+      },
+      {
+        "type": "radio",
+        "field": "wizard_bind_scope",
+        "label": "监听范围",
+        "initValue": "keep",
+        "options": [
+          {
+            "label": "keep：保持当前设置",
+            "value": "keep"
+          },
+          {
+            "label": "localhost：仅本机可连接",
+            "value": "localhost"
+          },
+          {
+            "label": "lan：局域网与公网（IPv4 + IPv6）",
+            "value": "lan"
+          },
+          {
+            "label": "ipv4：仅 IPv4 网卡（局域网与公网）",
+            "value": "ipv4"
+          },
+          {
+            "label": "ipv6：仅 IPv6 网卡（局域网与公网）",
+            "value": "ipv6"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_cache_mb",
+        "label": "WiredTiger 缓存 (MB)",
+        "initValue": "512",
+        "rules": [
+          {
+            "pattern": "^[0-9]{3,5}$",
+            "message": "请填写 3 到 5 位数字"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "stepTitle": "管理员账号",
+    "items": [
+      {
+        "type": "text",
+        "field": "wizard_admin_user",
+        "label": "管理员账号（留空不改动）",
+        "rules": [
+          {
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+            "message": "账号需以字母开头，仅限字母、数字、下划线，最长 32 位"
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "field": "wizard_admin_password",
+        "label": "管理员新密码（留空不修改）"
+      },
+      {
+        "type": "tips",
+        "helpText": "账号类改动不需要旧密码：保存后应用会通过无鉴权的临时实例同步 MongoDB 用户，然后重启服务生效。修改管理员账号名会删除旧管理员并按新账号与密码重建；只改密码则保持账号名不变。"
+      }
+    ]
+  },
+  {
+    "stepTitle": "业务库与账号",
+    "items": [
+      {
+        "type": "switch",
+        "field": "wizard_create_db",
+        "label": "创建或同步业务库账号",
+        "initValue": "true"
+      },
+      {
+        "type": "text",
+        "field": "wizard_db_name",
+        "label": "业务库名",
+        "rules": [
+          {
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,62}$",
+            "message": "库名需以字母开头，仅限字母、数字、下划线、连字符，最长 63 位"
+          }
+        ],
+        "showWhen": {
+          "field": "wizard_create_db",
+          "equals": "true"
+        }
+      },
+      {
+        "type": "text",
+        "field": "wizard_db_user",
+        "label": "业务账号",
+        "rules": [
+          {
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+            "message": "账号需以字母开头，仅限字母、数字、下划线，最长 32 位"
+          }
+        ],
+        "showWhen": {
+          "field": "wizard_create_db",
+          "equals": "true"
+        }
+      },
+      {
+        "type": "password",
+        "field": "wizard_db_password",
+        "label": "账号密码（留空不修改）",
+        "showWhen": {
+          "field": "wizard_create_db",
+          "equals": "true"
+        }
+      },
+      {
+        "type": "password",
+        "field": "wizard_db_password_confirm",
+        "label": "确认账号密码",
+        "showWhen": {
+          "field": "wizard_create_db",
+          "equals": "true"
+        }
+      },
+      {
+        "type": "tips",
+        "helpText": "保存后应用会重启 MongoDB 使配置生效。业务账号：库名与账号齐全时，若账号已存在则同步其密码与权限（密码留空表示保持不变），不存在则创建；两者全留空则不碰业务账号。"
+      }
+    ]
+  }
+]

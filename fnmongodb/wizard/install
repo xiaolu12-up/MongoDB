@@ -1,0 +1,171 @@
+[
+  {
+    "stepTitle": "MongoDB 服务设置",
+    "items": [
+      {
+        "type": "text",
+        "field": "wizard_port",
+        "label": "服务端口",
+        "initValue": "27017",
+        "rules": [
+          {
+            "required": true,
+            "message": "请填写服务端口"
+          },
+          {
+            "pattern": "^[0-9]{4,5}$",
+            "message": "端口必须是 4 到 5 位数字"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_admin_user",
+        "label": "管理员账号",
+        "initValue": "admin",
+        "rules": [
+          {
+            "required": true,
+            "message": "请填写管理员账号"
+          },
+          {
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+            "message": "账号需以字母开头，仅限字母、数字、下划线，最长 32 位"
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "field": "wizard_admin_password",
+        "label": "管理员密码",
+        "rules": [
+          {
+            "required": true,
+            "message": "请设置管理员密码"
+          },
+          {
+            "min": 8,
+            "message": "密码至少 8 位"
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "field": "wizard_admin_password_confirm",
+        "label": "确认管理员密码",
+        "rules": [
+          {
+            "required": true,
+            "message": "请再次输入管理员密码"
+          }
+        ]
+      },
+      {
+        "type": "radio",
+        "field": "wizard_bind_scope",
+        "label": "监听范围",
+        "initValue": "localhost",
+        "options": [
+          {
+            "label": "localhost：仅本机可连接",
+            "value": "localhost"
+          },
+          {
+            "label": "lan：局域网与公网（IPv4 + IPv6，安全性由账号密码决定）",
+            "value": "lan"
+          },
+          {
+            "label": "ipv4：仅 IPv4 网卡（局域网与公网）",
+            "value": "ipv4"
+          },
+          {
+            "label": "ipv6：仅 IPv6 网卡（局域网与公网）",
+            "value": "ipv6"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_cache_mb",
+        "label": "WiredTiger 缓存 (MB)",
+        "initValue": "512",
+        "rules": [
+          {
+            "pattern": "^[0-9]{3,5}$",
+            "message": "请填写 3 到 5 位数字"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "stepTitle": "业务库与账号",
+    "items": [
+      {
+        "type": "switch",
+        "field": "wizard_create_db",
+        "label": "现在创建业务库与账号",
+        "initValue": "true"
+      },
+      {
+        "type": "text",
+        "field": "wizard_db_name",
+        "label": "业务库名（关闭上一项时忽略）",
+        "initValue": "appdb",
+        "rules": [
+          {
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,62}$",
+            "message": "库名需以字母开头，仅限字母、数字、下划线、连字符，最长 63 位"
+          }
+        ],
+        "showWhen": {
+          "field": "wizard_create_db",
+          "equals": "true"
+        }
+      },
+      {
+        "type": "text",
+        "field": "wizard_db_user",
+        "label": "业务账号（关闭上一项时忽略）",
+        "initValue": "app",
+        "rules": [
+          {
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$",
+            "message": "账号需以字母开头，仅限字母、数字、下划线，最长 32 位"
+          }
+        ],
+        "showWhen": {
+          "field": "wizard_create_db",
+          "equals": "true"
+        }
+      },
+      {
+        "type": "password",
+        "field": "wizard_db_password",
+        "label": "账号密码（关闭上一项时忽略）",
+        "showWhen": {
+          "field": "wizard_create_db",
+          "equals": "true"
+        }
+      },
+      {
+        "type": "password",
+        "field": "wizard_db_password_confirm",
+        "label": "确认账号密码",
+        "showWhen": {
+          "field": "wizard_create_db",
+          "equals": "true"
+        }
+      }
+    ]
+  },
+  {
+    "stepTitle": "安装说明",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "管理员账号拥有全部权限（root 角色），业务账号只对指定的业务库有读写权限。MongoDB 账号不区分来源主机，能否远程连接由「监听范围」决定：localhost 仅本机；lan 监听所有网卡，请务必使用强密码，且不要在路由器上把端口直接映射到公网。监听范围为 lan 时同时支持 IPv4 与 IPv6。首次安装后业务库在写入第一条数据时才会真正出现。数据目录位于应用数据卷，mongodump 备份可放到共享目录 fnmongodb/backup。"
+      }
+    ]
+  }
+]

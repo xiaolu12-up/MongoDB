@@ -1,0 +1,22 @@
+#!/bin/bash
+# fnmongosh：MongoDB Shell 入口（安装后通过 usr-local-linker 链接到 /usr/local/bin/fnmongosh）
+# 已预置应用的端口，无需手工指定 --host/--port。
+
+APP_BASE="/var/apps/asia.xiaoxaio.mongodb"
+CONF="${APP_BASE}/etc/mongod.conf"
+MONGOSH="${APP_BASE}/target/mongosh/bin/mongosh"
+
+if [ ! -f "$CONF" ]; then
+  echo "未找到 $CONF，应用可能尚未完成安装。" >&2
+  exit 1
+fi
+
+PORT="$(awk -F': *' '/^[[:space:]]*port:/{print $2; exit}' "$CONF")"
+PORT="${PORT:-27017}"
+
+if [ -d "${APP_BASE}/target/lib" ]; then
+  LD_LIBRARY_PATH="${APP_BASE}/target/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+  export LD_LIBRARY_PATH
+fi
+
+exec "$MONGOSH" --host 127.0.0.1 --port "$PORT" "$@"

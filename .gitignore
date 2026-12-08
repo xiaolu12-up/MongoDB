@@ -1,0 +1,23 @@
+# 构建中间产物
+_vendor/
+*.fpk
+*.tgz
+*.tar.xz
+
+# 下载的 MongoDB 二进制（体积大，用 scripts/fetch-mongodb.ps1 生成）
+fnmongodb/app/*.tgz
+fnmongodb/app/*.tar.xz
+
+# 系统文件
+Thumbs.db
+.DS_Store
+
+# 签名材料：仅收录进私有 Gitea 仓库（.gitignore 例外放行 signing/），
+# GitHub 镜像由 _gh 同步脚本剔除，不入库
+developer.key
+*.key
+developer.crt
+developer.csr
+
+# GitHub 镜像仓库（SHA-256 对象格式，本地辅助目录）
+_gh/

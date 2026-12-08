@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# 功能：应用运行控制。处理 start / stop / status 三个动作。
+# 用法：由飞牛 fnOS 调用；也可手工执行 `bash cmd/main status` 排查问题。
+# 返回：0 成功或运行中；1 失败；3 status 表示未运行。
+#
+# 说明：mongod 自身写入 pid-file（mongod.conf processManagement.pidFilePath），
+#       启停通过 pid-file + SIGTERM 完成，不依赖数据库账号密码，
+#       因此无需在磁盘保存管理员密码。
+
+set -euo pipefail
+
+# shellcheck source=/dev/null
+source "${TRIM_APPDEST:-/var/apps/asia.xiaoxaio.mongodb/target}/scripts/common.sh"
+
+start_app() {
+    local pid port
+
+    ensure_dirs
+    ensure_mongodb_tree
+
+    if is_running; then
+        log_msg "MongoDB 已在运行 (pid $(read_pid "$PID_FILE"))"
+        return 0
+    fi
+
+    # 清理上次异常退出残留的 pid 与 socket 文件
+    rm -f "$PID_FILE" "${RUN_DIR}/mongodb-"*.sock 2>/dev/null || true
+
+    if [[ ! -f "$CNF" ]]; then
+        log_msg "未找到配置文件，按当前向导值生成 ${CNF}"
+        write_conf_from_wizard
+    fi
+
+    log_msg "启动 MongoDB"
+    run_as_app "$MONGOD" --config "$CNF" >> "$LOG_DIR/stdout.log" 2>&1 &
+
+    port="$(conf_value "port")"
+    [[ -n "$port" ]] || port="27017"
+    if ! wait_for_mongod "$port" 120; then
+        log_msg "启动超时，MongoDB 未在 120 秒内就绪"
+        printf 'MongoDB 启动超时，请查看 %s 与 %s\n' "$MONGO_LOG" "$LOG_DIR/stdout.log" \
+            > "${TRIM_TEMP_LOGFILE:-/dev/null}" 2>/dev/null || true
+        return 1
+    fi
+
+    pid="$(read_pid "$PID_FILE" || true)"
+    log_msg "MongoDB 已启动 (pid ${pid:-unknown})"
+    return 0
+}
+
+stop_app() {
+    if ! is_running; then
+        rm -f "$PID_FILE" "${RUN_DIR}/mongodb-"*.sock 2>/dev/null || true
+        return 0
+    fi
+
+    local pid
+    pid="$(read_pid "$PID_FILE")"
+    log_msg "停止 MongoDB (pid ${pid})"
+
+    # SIGTERM 触发 WiredTiger 正常关库；给足刷盘时间再强制结束
+    stop_by_pidfile "$PID_FILE" 120
+
+    log_msg "MongoDB 已停止"
+    return 0
+}
+
+case "${1:-}" in
+    start)
+        start_app
+        ;;
+    stop)
+        stop_app
+        ;;
+    status)
+        if is_running; then
+            exit 0
+        fi
+        exit 3
+        ;;
+    *)
+        printf 'Unknown command: %s\n' "${1:-}" \
+            > "${TRIM_TEMP_LOGFILE:-/dev/null}" 2>/dev/null || true
+        exit 1
+        ;;
+esac
